@@ -98,7 +98,7 @@ docker-compose -f docker-compose.v1.0.0.yml ps
 
 # 这是首次部署必须执行的关键步骤！
 # 它会在 `backend` 容器内部运行一个脚本，来创建数据库表、
-# 导入初始系统配置，并创建默认的 `admin` 用户。
+# 导入初始系统配置，并创建默认的 `admin` 用户。(首次部署需要)
 docker exec -it tradingagents-backend python scripts/import_config_and_create_user.py
 
 # --- 步骤 7: 访问系统 ---
@@ -110,5 +110,8 @@ docker exec -it tradingagents-backend python scripts/import_config_and_create_us
 # 使用默认凭据登录:
 # 用户名: admin
 # 密码: admin123
+
+# 容器关闭
+docker-compose -f docker-compose.v1.0.0.yml down
 
 # --- 恭喜！部署完成！ ---
