@@ -1,9 +1,31 @@
 version: '3.8'
 
 # TradingAgents-CN v1.0.0-preview Docker Compose配置
-# 支持前后端分离部署
+# (本地开发版，带 NGINX 代理)
 
 services:
+  # Nginx 反向代理 (统一入口)
+  nginx:
+    image: nginx:alpine
+    container_name: tradingagents-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - tradingagents-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://backend:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
   # FastAPI 后端服务
   backend:
     build:
@@ -11,9 +33,14 @@ services:
       dockerfile: Dockerfile.backend
     image: tradingagents-backend:v1.0.0-preview
     container_name: tradingagents-backend
-    ports:
-      - "8000:8000"
+    # 不再直接暴露端口
+    # ports:
+    #   - "8000:8000"
     volumes:
+      # 代码实时同步
+      - ./app:/app/app
+      - ./tradingagents:/app/tradingagents
+      - ./scripts:/app/scripts
       # 日志目录映射
       - ./logs:/app/logs
       # 配置目录映射
@@ -31,16 +58,23 @@ services:
       TRADINGAGENTS_LOG_DIR: "/app/logs"
       TRADINGAGENTS_LOG_FILE: "/app/logs/tradingagents.log"
       # Docker专用数据库配置
-      TRADINGAGENTS_MONGODB_URL: mongodb://admin:tradingagents123@mongodb:27017/tradingagents?authSource=admin
-      TRADINGAGENTS_REDIS_URL: redis://:tradingagents123@redis:6379
+      MONGODB_HOST: mongodb
+      MONGODB_PORT: 27017
+      MONGODB_USERNAME: admin
+      MONGODB_PASSWORD: tradingagents123
+      MONGODB_DATABASE: tradingagents
+      MONGODB_AUTH_SOURCE: admin
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: tradingagents123
       TRADINGAGENTS_CACHE_TYPE: redis
       # Docker环境标识
       DOCKER_CONTAINER: "true"
       # API配置
       API_HOST: "0.0.0.0"
       API_PORT: "8000"
-      # CORS配置
-      CORS_ORIGINS: "http://localhost:3000,http://localhost:8080,http://localhost:5173"
+      # CORS配置 (通过NGINX代理，可以更严格)
+      CORS_ORIGINS: "http://localhost,http://127.0.0.1"
     depends_on:
       mongodb:
         condition: service_healthy
@@ -68,23 +102,21 @@ services:
       dockerfile: Dockerfile.frontend
     image: tradingagents-frontend:v1.0.0-preview
     container_name: tradingagents-frontend
-    ports:
-      - "3000:80"
+    # 不再直接暴露端口
+    # ports:
+    #   - "3000:80"
+    volumes:
+      - ./frontend/src:/app/frontend/src
     environment:
       TZ: "Asia/Shanghai"
-      # 后端API地址
-      VITE_API_BASE_URL: "http://localhost:8000"
+      # API基础URL为空，所有请求都走相对路径，由NGINX代理
+      VITE_API_BASE_URL: ""
     depends_on:
-      backend:
-        condition: service_healthy
+      - backend
     networks:
       - tradingagents-network
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
+    # 不再需要健康检查，由NGINX保证可访问性
+    # healthcheck: ...
     restart: unless-stopped
     logging:
       driver: "json-file"
