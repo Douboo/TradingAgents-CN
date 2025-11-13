@@ -48,13 +48,13 @@ docker exec -it tradingagents-backend python scripts/import_config_and_create_us
 
 # 核心思路：
 # 放弃使用预构建的 Docker Hub 镜像，因为它们存在无法解决的健康检查和代理问题。
-# 我们将使用 `docker-compose.v1.0.0.yml` 文件，它从本地源代码构建所有服务，
+# 我们将使用 `docker-compose.yml` 文件，它从本地源代码构建所有服务，
 # 并通过引入 NGINX 作为反向代理来解决所有前后端通信问题，创建一个稳定、可靠、
 # 且适合本地开发的完整环境。
 
 # --- 步骤 1: 准备配置文件 ---
 
-# (已由 Gemini 自动完成) 确保 `docker-compose.v1.0.0.yml` 已被重构，引入了 nginx 服务。
+# (已由 Gemini 自动完成) 确保 `docker-compose.yml` 已被重构，引入了 nginx 服务。
 # (已由 Gemini 自动完成) 确保 `nginx/nginx.conf` 使用了正确的、经过验证的配置。
 # (已由 Gemini 自动完成) 确保 `app/core/config.py` 中的数据库连接配置是正确的。
 # (已由 Gemini 自动完成) 确保 `frontend/vite.config.ts` 的代理配置是正确的。
@@ -73,7 +73,7 @@ nano .env
 
 # 停止并删除所有可能在运行的 Docker 容器，并删除关联的数据卷，确保一个完全干净的开始。
 # (注意：-v 参数会删除数据库数据，对于全新部署是安全的)
-docker-compose -f docker-compose.v1.0.0.yml down -v
+docker-compose -f docker-compose.yml down -v
 docker-compose -f docker-compose.hub.nginx.arm.yml down -v
 docker stop $(docker ps -aq) && docker rm $(docker ps -aq)
 
@@ -83,16 +83,16 @@ docker stop $(docker ps -aq) && docker rm $(docker ps -aq)
 # `--build` 会强制重新构建镜像，确保所有代码修改都生效。
 # `--force-recreate` 会强制重新创建容器。
 # `--remove-orphans` 会清理掉任何不相关的旧容器。
-docker-compose -f docker-compose.v1.0.0.yml up -d --build --force-recreate --remove-orphans
+docker-compose -f docker-compose.yml up -d --build --force-recreate --remove-orphans
 
 # 日常启动版（tradingagents和app目录下的代码变更会自动生效）
-docker-compose -f docker-compose.v1.0.0.yml up -d
+docker-compose -f docker-compose.yml up -d
 
 # --- 步骤 5: 检查服务状态 ---
 
 # 等待约 30-60 秒，让所有服务完成启动和健康检查。
 # 最终应该看到所有服务的状态都是 `healthy` 或 `Up`。
-docker-compose -f docker-compose.v1.0.0.yml ps
+docker-compose -f docker-compose.yml ps
 
 # --- 步骤 6: 初始化数据库和用户 ---
 
@@ -112,6 +112,6 @@ docker exec -it tradingagents-backend python scripts/import_config_and_create_us
 # 密码: admin123
 
 # 容器关闭
-docker-compose -f docker-compose.v1.0.0.yml down
+docker-compose -f docker-compose.yml down
 
 # --- 恭喜！部署完成！ ---
